@@ -1,6 +1,6 @@
 {
   "name": "said-and-done",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "See the prompt behind every line of code: link AI coding-agent sessions to git history and render a Build Story.",
   "keywords": [
     "ai",
