@@ -10,6 +10,13 @@ export interface Redacted {
   hits: RedactionHits;
 }
 
+export interface RedactOptions {
+  /** Extra regex patterns to redact as `[redacted:secret]`. */
+  patterns?: RegExp[];
+  /** Exact substrings to preserve untouched. */
+  allowlist?: string[];
+}
+
 const placeholder = (kind: RedactionKind) => `[redacted:${kind}]`;
 const isPlaceholder = (s: string) => s.startsWith("[redacted:");
 
@@ -71,10 +78,41 @@ const RULES: Rule[] = [
   { kind: "secret", pattern: /[A-Za-z0-9+/_-]{32,}/g, replace: (match) => (looksSecret(match) ? placeholder("secret") : null) },
 ];
 
-export function redactText(input: string): Redacted {
+export function compileRedactOptions(config?: { patterns?: string[]; allowlist?: string[] }): RedactOptions | undefined {
+  if (!config) return undefined;
+  const patterns = config.patterns?.map((p) => new RegExp(p, "g"));
+  const allowlist = config.allowlist;
+  if ((!patterns || patterns.length === 0) && (!allowlist || allowlist.length === 0)) return undefined;
+  return {
+    ...(patterns && patterns.length > 0 ? { patterns } : {}),
+    ...(allowlist && allowlist.length > 0 ? { allowlist } : {}),
+  };
+}
+
+export function redactText(input: string, options?: RedactOptions): Redacted {
   const hits = Object.fromEntries(REDACTION_KINDS.map((kind) => [kind, 0])) as RedactionHits;
   let text = input;
-  for (const rule of RULES) {
+
+  // Mask allowlisted substrings with private-use sentinels so no rule touches them.
+  const masks: { sentinel: string; original: string }[] = [];
+  if (options?.allowlist && options.allowlist.length > 0) {
+    const sorted = [...new Set(options.allowlist)].filter((s) => s.length > 0).sort((a, b) => b.length - a.length);
+    for (const original of sorted) {
+      if (!text.includes(original)) continue;
+      let sentinel = `\uE000SAID_${masks.length}\uE001`;
+      while (text.includes(sentinel)) sentinel = `\uE000SAID_${masks.length}_${Math.random().toString(36).slice(2, 6)}\uE001`;
+      masks.push({ sentinel, original });
+      text = text.split(original).join(sentinel);
+    }
+  }
+
+  const customRules: Rule[] = (options?.patterns ?? []).map((pattern) => ({
+    kind: "secret" as const,
+    pattern: new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`),
+    replace: (match) => (match.length === 0 || isPlaceholder(match) ? null : placeholder("secret")),
+  }));
+
+  for (const rule of [...RULES, ...customRules]) {
     text = text.replace(rule.pattern, (...args: unknown[]) => {
       const match = args[0] as string;
       const groups = args.slice(1, -2) as string[];
@@ -83,6 +121,11 @@ export function redactText(input: string): Redacted {
       hits[rule.kind]++;
       return replacement;
     });
+  }
+
+  for (let i = masks.length - 1; i >= 0; i--) {
+    const { sentinel, original } = masks[i]!;
+    text = text.split(sentinel).join(original);
   }
   return { text, hits };
 }

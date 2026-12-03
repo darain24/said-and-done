@@ -1,6 +1,7 @@
 // Options shared by the commands that build a Story (scan, build, badge).
 import { type LoadedConfig, loadConfig } from "../config.js";
 import { findRepoRoot } from "../git/log.js";
+import { compileRedactOptions, type RedactOptions } from "../redact.js";
 import type { StoryFilters } from "../story/model.js";
 
 export class UsageError extends Error {}
@@ -36,6 +37,7 @@ export interface StoryArgs {
   repoRoot: string;
   sessionsDir?: string;
   filters: StoryFilters;
+  redactOptions?: RedactOptions;
   loaded: LoadedConfig;
 }
 
@@ -45,9 +47,11 @@ export async function readStoryArgs(values: StoryValues): Promise<StoryArgs> {
   const loaded = await loadConfig(repoRoot, values.config);
   const { config } = loaded;
   const sessionsDir = values["sessions-dir"] ?? config.sessionsDir;
+  const redactOptions = compileRedactOptions(config.redact);
   return {
     repoRoot,
     ...(sessionsDir !== undefined ? { sessionsDir } : {}),
+    ...(redactOptions !== undefined ? { redactOptions } : {}),
     filters: readFilters({
       since: values.since ?? config.since,
       until: values.until ?? config.until,

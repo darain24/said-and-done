@@ -3,7 +3,7 @@
 // so filtered prompts affect nothing and nothing unredacted reaches the story.
 import { basename } from "node:path";
 import { findRepoRoot, type GitCommit, readGitLog, readRemoteUrl } from "../git/log.js";
-import { REDACTION_KINDS, type RedactionHits, redactText } from "../redact.js";
+import { REDACTION_KINDS, type RedactionHits, type RedactOptions, redactText } from "../redact.js";
 import { type LocatedSessions, locateSessions } from "../sessions/locate.js";
 import { type ParseResult, parseSessionFiles } from "../sessions/parse.js";
 import { version } from "../version.js";
@@ -19,6 +19,7 @@ export interface AssembleInput {
   commits: GitCommit[];
   filters: StoryFilters;
   redact: boolean;
+  redactOptions?: RedactOptions;
   now: Date;
 }
 
@@ -44,7 +45,7 @@ export function assembleStory(input: AssembleInput): Assembled {
   const hits = Object.fromEntries(REDACTION_KINDS.map((kind) => [kind, 0])) as RedactionHits;
   const redact = (text: string) => {
     if (!input.redact) return text;
-    const result = redactText(text);
+    const result = redactText(text, input.redactOptions);
     for (const kind of REDACTION_KINDS) hits[kind] += result.hits[kind];
     return result.text;
   };
@@ -125,6 +126,7 @@ export interface BuildOptions {
   projectsDir?: string;
   filters: StoryFilters;
   redact: boolean;
+  redactOptions?: RedactOptions;
   title?: string;
   now?: Date;
 }
@@ -142,6 +144,7 @@ export async function buildStoryFromRepo(options: BuildOptions): Promise<Assembl
     commits,
     filters: options.filters,
     redact: options.redact,
+    redactOptions: options.redactOptions,
     now: options.now ?? new Date(),
   });
   return { ...assembled, located };

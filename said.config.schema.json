@@ -17,6 +17,23 @@
       "description": "Session ids to leave out; an id prefix is enough"
     },
     "out": { "type": "string", "description": "Where said build writes the page (default: build-story.html)" },
-    "badgeOut": { "type": "string", "description": "Where said badge writes the badge (default: said-badge.svg)" }
+    "badgeOut": { "type": "string", "description": "Where said badge writes the badge (default: said-badge.svg)" },
+    "redact": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Customise secret redaction for this repo",
+      "properties": {
+        "patterns": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Extra regular expressions to redact as [redacted:secret]"
+        },
+        "allowlist": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Exact strings to leave unredacted"
+        }
+      }
+    }
   }
 }

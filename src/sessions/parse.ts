@@ -240,3 +240,15 @@ export async function parseSessionFiles(files: string[], repoRoot: string): Prom
   }
   return parser.finish();
 }
+
+/** Warns when a session file looks like an unrecognised or changed format. */
+export function formatDriftWarning(d: ParseDiagnostics, parsedPrompts: number): string | null {
+  if (d.lines === 0) return null;
+  if (d.malformed / d.lines > 0.2) {
+    return `Warning: ${d.malformed} of ${d.lines} session lines were malformed. The session format may have changed; run "said doctor" or check for an update.`;
+  }
+  if (parsedPrompts === 0 && d.outOfRepo === 0 && d.lines >= 10) {
+    return `Warning: read ${d.lines} session lines but found 0 prompts. The session format may have changed; run "said scan" to inspect skipped entries.`;
+  }
+  return null;
+}

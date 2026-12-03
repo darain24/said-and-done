@@ -87,7 +87,12 @@ test("config: said.config.schema.json describes exactly the keys the CLI accepts
   const schema = JSON.parse(readFileSync(new URL("../said.config.schema.json", import.meta.url), "utf8")) as { properties: Record<string, unknown> };
   const dir = mkdtempSync(join(tmpdir(), "said-config-"));
   try {
-    const all = Object.fromEntries(Object.keys(schema.properties).map((k) => [k, k === "excludeSessions" ? [] : "x"]));
+    const sampleValue = (key: string) => {
+      if (key === "excludeSessions") return [];
+      if (key === "redact") return { patterns: ["custom_[0-9]+"], allowlist: ["safe@example.com"] };
+      return "x";
+    };
+    const all = Object.fromEntries(Object.keys(schema.properties).map((k) => [k, sampleValue(k)]));
     writeFileSync(join(dir, "said.config.json"), JSON.stringify(all));
     await loadConfig(dir);
     writeFileSync(join(dir, "said.config.json"), JSON.stringify({ ...all, extra: 1 }));
@@ -95,4 +100,21 @@ test("config: said.config.schema.json describes exactly the keys the CLI accepts
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("config: validates redact.patterns and redact.allowlist", async (t) => {
+  const dir = tempDir(t);
+  const file = join(dir, "said.config.json");
+
+  writeFileSync(file, JSON.stringify({ redact: "nope" }));
+  await assert.rejects(loadConfig(dir), /"redact" should be a JSON object/);
+
+  writeFileSync(file, JSON.stringify({ redact: { unknown: [] } }));
+  await assert.rejects(loadConfig(dir), /"redact" has unknown key "unknown"/);
+
+  writeFileSync(file, JSON.stringify({ redact: { patterns: ["[invalid"] } }));
+  await assert.rejects(loadConfig(dir), /invalid regex in "redact\.patterns"/);
+
+  writeFileSync(file, JSON.stringify({ redact: { allowlist: [123] } }));
+  await assert.rejects(loadConfig(dir), /"redact\.allowlist" should be a list of non-empty strings/);
 });

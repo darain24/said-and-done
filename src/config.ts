@@ -5,6 +5,13 @@ import { dirname, join, resolve } from "node:path";
 
 export const CONFIG_FILE = "said.config.json";
 
+export interface RedactConfig {
+  /** Extra regex patterns (strings) to redact as `[redacted:secret]`. */
+  patterns?: string[];
+  /** Exact strings to leave untouched by redaction. */
+  allowlist?: string[];
+}
+
 export interface SaidConfig {
   title?: string;
   /** Resolved against the config file's folder. */
@@ -16,6 +23,8 @@ export interface SaidConfig {
   out?: string;
   /** Where `said badge` writes the badge. Resolved against the config file's folder. */
   badgeOut?: string;
+  /** Extra redaction patterns and allow-list. */
+  redact?: RedactConfig;
 }
 
 export interface LoadedConfig {
@@ -29,7 +38,8 @@ export class ConfigError extends Error {}
 
 const STRING_KEYS = ["title", "sessionsDir", "since", "until", "out", "badgeOut"] as const;
 const PATH_KEYS = ["sessionsDir", "out", "badgeOut"] as const;
-const KNOWN_KEYS = new Set<string>(["$schema", ...STRING_KEYS, "excludeSessions"]);
+const KNOWN_KEYS = new Set<string>(["$schema", ...STRING_KEYS, "excludeSessions", "redact"]);
+const REDACT_KEYS = new Set<string>(["patterns", "allowlist"]);
 
 /**
  * Reads `explicit` if given (it must exist), otherwise `said.config.json` at the
@@ -79,8 +89,45 @@ function validate(raw: unknown, path: string): SaidConfig {
     }
     config.excludeSessions = excluded;
   }
+  if (input.redact !== undefined) {
+    config.redact = validateRedact(input.redact, path);
+  }
   for (const key of PATH_KEYS) {
     if (config[key] !== undefined) config[key] = resolve(dirname(path), config[key]);
   }
   return config;
+}
+
+function validateRedact(raw: unknown, path: string): RedactConfig {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    throw new ConfigError(`${path}: "redact" should be a JSON object.`);
+  }
+  const input = raw as Record<string, unknown>;
+  const unknown = Object.keys(input).filter((key) => !REDACT_KEYS.has(key));
+  if (unknown.length > 0) {
+    throw new ConfigError(
+      `${path}: "redact" has unknown ${unknown.length === 1 ? "key" : "keys"} ${unknown.map((k) => `"${k}"`).join(", ")}. Known keys: patterns, allowlist.`,
+    );
+  }
+  const redact: RedactConfig = {};
+  if (input.patterns !== undefined) {
+    if (!Array.isArray(input.patterns) || !input.patterns.every((p) => typeof p === "string" && p.length > 0)) {
+      throw new ConfigError(`${path}: "redact.patterns" should be a list of non-empty regex strings.`);
+    }
+    for (const pattern of input.patterns) {
+      try {
+        new RegExp(pattern, "g");
+      } catch (error) {
+        throw new ConfigError(`${path}: invalid regex in "redact.patterns" (${JSON.stringify(pattern)}): ${(error as Error).message}`);
+      }
+    }
+    redact.patterns = input.patterns;
+  }
+  if (input.allowlist !== undefined) {
+    if (!Array.isArray(input.allowlist) || !input.allowlist.every((s) => typeof s === "string" && s.length > 0)) {
+      throw new ConfigError(`${path}: "redact.allowlist" should be a list of non-empty strings.`);
+    }
+    redact.allowlist = input.allowlist;
+  }
+  return redact;
 }

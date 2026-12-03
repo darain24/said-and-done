@@ -22,14 +22,21 @@ test("cli: no arguments prints help", async () => {
   assert.match(c.out.join("\n"), /Usage: said <command>/);
 });
 
-test("cli: an unknown command is a usage error", async () => {
+test("cli: an unknown command is a usage error with E_UNKNOWN_COMMAND", async () => {
   const c = capture();
   assert.equal(await run(["frobnicate"], c.io), EXIT.usage);
-  assert.match(c.err.join("\n"), /Unknown command "frobnicate"/);
+  assert.match(c.err.join("\n"), /\[E_UNKNOWN_COMMAND\] Unknown command "frobnicate"/);
 });
 
-test("cli: an unknown flag is a usage error", async () => {
+test("cli: an unknown flag is a usage error with E_USAGE", async () => {
   const c = capture();
   assert.equal(await run(["--nope"], c.io), EXIT.usage);
+  assert.match(c.err.join("\n"), /\[E_USAGE\]/);
   assert.match(c.err.join("\n"), /said --help/);
+});
+
+test("cli: --verbose prints stack traces on error", async () => {
+  const c = capture();
+  assert.equal(await run(["--verbose", "--nope"], c.io), EXIT.usage);
+  assert.match(c.err.join("\n"), /TypeError|Error/);
 });

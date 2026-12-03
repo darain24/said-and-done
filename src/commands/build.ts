@@ -7,6 +7,7 @@ import { EXIT } from "../exit.js";
 import { formatCount, preview } from "../format.js";
 import { REDACTION_KINDS, type RedactionHits } from "../redact.js";
 import { injectStory, readTemplate, TemplateError } from "../render/inject.js";
+import { formatDriftWarning } from "../sessions/parse.js";
 import { buildStoryFromRepo } from "../story/assemble.js";
 import type { Story } from "../story/model.js";
 import { readStoryArgs, STORY_OPTIONS, STORY_OPTIONS_HELP, UsageError } from "./options.js";
@@ -51,6 +52,7 @@ export async function build(argv: string[], io: Io, templates?: URL[]): Promise<
     sessionsDir: args.sessionsDir,
     filters: args.filters,
     redact: values.redact,
+    redactOptions: args.redactOptions,
     title: values.title ?? config.title,
   });
 
@@ -63,6 +65,8 @@ export async function build(argv: string[], io: Io, templates?: URL[]): Promise<
   }
 
   for (const line of formatRedactionPreview(story, redactionHits)) io.out(line);
+  const drift = formatDriftWarning(story.diagnostics, story.prompts.length + story.diagnostics.excludedByFilter);
+  if (drift) io.out(drift);
   io.out(`Wrote ${out}  (${formatCount(story.stats.prompts)} prompts, ${formatCount(story.stats.commits)} commits)`);
   return EXIT.ok;
 }

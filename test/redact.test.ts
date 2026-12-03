@@ -81,3 +81,14 @@ test("FR-20: redacting twice changes nothing more", () => {
   assert.equal(twice.text, once.text);
   assert.deepEqual(Object.values(twice.hits), [0, 0, 0, 0, 0]);
 });
+
+test("FR-20: custom patterns redact and allowlist preserves exact matches", () => {
+  const input = "use acme_991122 and contact support@example.com or secret@example.com";
+  const { text, hits } = redactText(input, {
+    patterns: [/acme_\d+/],
+    allowlist: ["support@example.com"],
+  });
+  assert.equal(text, "use [redacted:secret] and contact support@example.com or [redacted:email]");
+  assert.equal(hits.secret, 1);
+  assert.equal(hits.email, 1);
+});

@@ -5,6 +5,7 @@ import { EXIT } from "../exit.js";
 import { formatCount, formatDuration, formatTime, localTimeZone, preview } from "../format.js";
 import type { RedactionHits } from "../redact.js";
 import type { LocatedSessions } from "../sessions/locate.js";
+import { formatDriftWarning } from "../sessions/parse.js";
 import { buildStoryFromRepo } from "../story/assemble.js";
 import type { Story } from "../story/model.js";
 import { readStoryArgs, STORY_OPTIONS, STORY_OPTIONS_HELP } from "./options.js";
@@ -37,6 +38,7 @@ export async function scan(argv: string[], io: Io): Promise<number> {
     sessionsDir: args.sessionsDir,
     filters: args.filters,
     redact: true,
+    redactOptions: args.redactOptions,
     title: args.loaded.config.title,
   });
 
@@ -111,5 +113,7 @@ export function formatScan(story: Story, located: LocatedSessions, hits: Redacti
     .filter(([, n]) => n > 0)
     .map(([kind, n]) => `${kind} ${n}`);
   out.push("", `Redacted: ${redacted.length > 0 ? redacted.join(", ") : "nothing found"}`);
+  const drift = formatDriftWarning(d, prompts.length + d.excludedByFilter);
+  if (drift) out.push(drift);
   return out;
 }

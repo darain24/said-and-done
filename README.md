@@ -26,22 +26,21 @@ Where it's going (agent adapters, `said blame`, provenance in git notes, a GitHu
 
 Needs Node 22+, git, and a repo you've worked on with Claude Code. macOS, Linux and Windows are supported (CI runs on all three).
 
-```bash
-git clone https://github.com/darain24/said-and-done.git
-cd said-and-done
-npm install
-npm run build
-npm link            # makes the `said` command available everywhere
-```
-
-Then, from inside the repo you want a story for:
+Run directly in any repo with `npx` (no clone required):
 
 ```bash
-said scan     # check the numbers look right
-said build    # writes build-story.html
+npx said-and-done scan     # check the numbers look right
+npx said-and-done build    # writes build-story.html
 ```
 
-Open `build-story.html` in any browser. It works offline from `file://`, so you can also host it as-is on GitHub Pages. An npm release (`npx said-and-done build`) is the next milestone.
+Or install globally / from source:
+
+```bash
+npm install -g said-and-done
+said build
+```
+
+Open `build-story.html` in any browser. It works offline from `file://`, so you can also host it as-is on GitHub Pages.
 
 | Command | What it does |
 |---|---|

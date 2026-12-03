@@ -10,7 +10,7 @@ import { HOOK_HELP, hook } from "./commands/hook.js";
 import { UsageError } from "./commands/options.js";
 import { SCAN_HELP, scan } from "./commands/scan.js";
 import { ConfigError } from "./config.js";
-import { EXIT } from "./exit.js";
+import { ERROR_CODE, EXIT } from "./exit.js";
 import { GitError } from "./git/log.js";
 import { TemplateError } from "./render/inject.js";
 import { NoSessionsError } from "./sessions/locate.js";
@@ -42,6 +42,8 @@ Commands:
 Options:
   -h, --help     Show this help
   -v, --version  Show the version
+  --verbose      Print stack traces and extra diagnostics on error
+  --debug        Alias for --verbose
 
 Run "said <command> --help" for a command's options.`;
 
@@ -51,17 +53,24 @@ export interface Io {
 }
 
 export async function run(argv: string[], io: Io): Promise<number> {
-  const [command, ...rest] = argv;
+  const verbose = argv.includes("--verbose") || argv.includes("--debug");
+  const filteredArgv = argv.filter((arg) => arg !== "--verbose" && arg !== "--debug");
+  const [command, ...rest] = filteredArgv;
+
+  const fail = (code: string, message: string, error?: unknown): void => {
+    io.err(`[${code}] ${message}`);
+    if (verbose && error instanceof Error && error.stack) io.err(error.stack);
+  };
 
   if (command === undefined || command.startsWith("-")) {
     let values: { help?: boolean; version?: boolean };
     try {
       ({ values } = parseArgs({
-        args: argv,
+        args: filteredArgv,
         options: { help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" } },
       }));
     } catch (error) {
-      io.err(`${(error as Error).message}\nRun "said --help" to see the options.`);
+      fail(ERROR_CODE.usage, `${(error as Error).message}\nRun "said --help" to see the options.`, error);
       return EXIT.usage;
     }
     if (values.version) {
@@ -78,32 +87,35 @@ export async function run(argv: string[], io: Io): Promise<number> {
       return await runCommand(rest, io);
     } catch (error) {
       // parseArgs throws TypeErrors with an ERR_PARSE_ARGS_* code for bad flags.
-      const code = (error as { code?: string }).code ?? "";
-      if (error instanceof UsageError || code.startsWith("ERR_PARSE_ARGS")) {
-        io.err(`${(error as Error).message}\n\n${help}`);
+      const parseCode = (error as { code?: string }).code ?? "";
+      if (error instanceof UsageError || parseCode.startsWith("ERR_PARSE_ARGS")) {
+        fail(ERROR_CODE.usage, `${(error as Error).message}\n\n${help}`, error);
         return EXIT.usage;
       }
       if (error instanceof ConfigError) {
-        io.err(error.message);
+        fail(ERROR_CODE.config, error.message, error);
         return EXIT.usage;
       }
       if (error instanceof NoSessionsError) {
-        io.err(error.message);
+        fail(ERROR_CODE.noSessions, error.message, error);
         return EXIT.noSessions;
       }
       if (error instanceof GitError) {
-        io.err(error.message);
+        fail(ERROR_CODE.git, error.message, error);
         return EXIT.git;
       }
       if (error instanceof TemplateError) {
-        io.err(error.message);
+        fail(ERROR_CODE.template, error.message, error);
         return EXIT.template;
+      }
+      if (verbose) {
+        fail(ERROR_CODE.internal, error instanceof Error ? error.message : String(error), error);
       }
       throw error;
     }
   }
 
-  io.err(`Unknown command "${command}".\nRun "said --help" to see the commands.`);
+  fail(ERROR_CODE.unknownCommand, `Unknown command "${command}".\nRun "said --help" to see the commands.`);
   return EXIT.usage;
 }
 

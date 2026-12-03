@@ -38,6 +38,7 @@ export async function badge(argv: string[], io: Io): Promise<number> {
     sessionsDir: args.sessionsDir,
     filters: args.filters,
     redact: true,
+    redactOptions: args.redactOptions,
   });
 
   const out = resolve(values.out ?? args.loaded.config.badgeOut ?? "said-badge.svg");
