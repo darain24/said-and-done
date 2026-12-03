@@ -35,14 +35,11 @@
   "engines": {
     "node": ">=22"
   },
-  "workspaces": [
-    "web"
-  ],
   "scripts": {
-    "build": "npm run build --workspace web && node --import tsx scripts/build-template.ts && tsc -p tsconfig.build.json",
+    "build": "npm run build --prefix web && node --import tsx scripts/build-template.ts && tsc -p tsconfig.build.json",
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
-    "dev": "npm run dev --workspace web",
-    "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspace web",
+    "dev": "npm run dev --prefix web",
+    "typecheck": "tsc -p tsconfig.json && npm run typecheck --prefix web",
     "test:coverage": "node --import tsx --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=90 --test-coverage-branches=85 --test-coverage-functions=90 \"test/**/*.test.ts\"",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

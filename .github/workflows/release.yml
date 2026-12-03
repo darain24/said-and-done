@@ -21,7 +21,7 @@ jobs:
           node-version: 22
           cache: npm
           registry-url: https://registry.npmjs.org
-      - run: npm ci
+      - run: npm ci && npm install --prefix web --no-audit --no-fund
       # Opens a "Version packages" PR while changesets are pending; publishes when that PR is merged.
       - uses: changesets/action@v1
         with:
